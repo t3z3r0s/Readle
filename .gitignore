@@ -1,0 +1,5 @@
+node_modules/
+duels.sqlite
+duels.sqlite-shm
+duels.sqlite-wal
+.env
