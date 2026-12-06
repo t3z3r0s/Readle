@@ -4,231 +4,91 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#111318">
-
     <title>Stutter Duel — Read it clean</title>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    >
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/style.css">
   </head>
-
   <body>
     <header class="topbar">
-      <a class="brand" href="#">
-        <span class="brand-mark">S</span>
-        STUTTER
-        <span class="brand-light">DUEL</span>
-      </a>
-
-      <div class="top-meta">
-        <span class="live-dot"></span>
-        GLOBAL QUEUE
-        <span class="divider">/</span>
-        <span id="online-count">LIVE</span>
-      </div>
-
-      <button class="how-link" id="how-button">
-        HOW TO PLAY <span>↗</span>
-      </button>
+      <a class="brand" href="#"><span class="brand-mark">S</span> STUTTER <span class="brand-light">DUEL</span></a>
+      <div class="top-meta"><span class="live-dot"></span> GLOBAL QUEUE <span class="divider">/</span> <span id="online-count">LIVE</span></div>
+      <button class="how-link" id="how-button">HOW TO PLAY <span>↗</span></button>
     </header>
 
     <main>
       <section class="intro">
-        <div class="eyebrow">
-          <span>01</span> THE SPEAKING ARENA
-        </div>
+        <div class="eyebrow"><span>01</span> THE SPEAKING ARENA</div>
         <h1>Read it <em>clean.</em></h1>
-        <p>Two strangers. One passage. The smoothest reader takes the round.</p>
+        <p>Take turns reading aloud. Keep a clean streak to reach the next round.</p>
       </section>
 
       <section class="arena" aria-label="Duel arena">
         <article class="player-card you-card">
-          <div class="card-head">
-            <div>
-              <span class="label">YOUR CAMERA</span>
-              <span class="player-name">YOU <span class="you-tag">(YOU)</span></span>
-            </div>
-            <span class="score-pill">
-              <b id="my-score">0</b>
-              <small>STUTTERS</small>
-            </span>
-          </div>
-
+          <div class="card-head"><div><span class="label">YOUR CAMERA</span><span class="player-name">YOU <span class="you-tag">(YOU)</span></span></div></div>
           <div class="video-wrap">
             <video id="local-video" autoplay muted playsinline></video>
-            <div class="video-placeholder" id="local-placeholder">
-              <div class="avatar">Y</div>
-              <span>Camera preview appears here</span>
-            </div>
-            <span class="cam-status">
-              <i></i>
-              <span id="cam-label">CAMERA OFF</span>
-            </span>
-            <span class="mic-indicator" id="mic-indicator">
-              <i></i> MIC
-            </span>
+            <div class="video-placeholder" id="local-placeholder"><div class="avatar">Y</div><span>Camera preview appears here</span></div>
+            <span class="score-pill video-score"><b id="my-score">0</b><small>STUTTERS</small></span>
+            <span class="cam-status"><i></i><span id="cam-label">CAMERA OFF</span></span>
+            <span class="mic-indicator" id="mic-indicator"><i></i> MIC</span>
           </div>
-
-          <div class="card-foot">
-            <span>
-              <i class="status-dot"></i>
-              <span id="local-state">READY WHEN YOU ARE</span>
-            </span>
-            <span class="mono" id="local-time">00:00</span>
-          </div>
+          <div class="card-foot"><span><i class="status-dot"></i><span id="local-state">READY WHEN YOU ARE</span></span><span class="mono" id="local-time">00:00</span></div>
         </article>
 
-        <div class="versus">
-          <span>VS</span>
-          <div class="versus-line"></div>
-          <small>ROUND 01</small>
-        </div>
+        <div class="versus"><span>VS</span><div class="versus-line"></div><small id="round-label">ROUND 01</small></div>
 
         <article class="player-card opponent-card">
-          <div class="card-head">
-            <div>
-              <span class="label">RANDOM OPPONENT</span>
-              <span class="player-name" id="opponent-name">WAITING FOR MATCH</span>
-            </div>
-            <span class="score-pill">
-              <b id="opponent-score">—</b>
-              <small>STUTTERS</small>
-            </span>
-          </div>
-
+          <div class="card-head"><div><span class="label">RANDOM OPPONENT</span><span class="player-name" id="opponent-name">WAITING FOR MATCH</span></div></div>
           <div class="video-wrap">
             <video id="remote-video" autoplay muted playsinline></video>
-            <button
-              class="audio-toggle hidden"
-              id="remote-audio-button"
-              type="button"
-              aria-label="Enable opponent audio"
-            >
-              UNMUTE AUDIO
-            </button>
-            <div class="video-placeholder" id="remote-placeholder">
-              <div class="search-orbit"><span></span></div>
-              <span id="remote-message">Your opponent will appear here</span>
-            </div>
-            <span class="cam-status">
-              <i></i>
-              <span id="remote-cam-label">NO SIGNAL</span>
-            </span>
+            <button class="audio-toggle hidden" id="remote-audio-button" type="button" aria-label="Enable opponent audio">UNMUTE AUDIO</button>
+            <div class="video-placeholder" id="remote-placeholder"><div class="search-orbit"><span></span></div><span id="remote-message">Your opponent will appear here</span></div>
+            <span class="score-pill video-score"><b id="opponent-score">—</b><small>STUTTERS</small></span>
+            <span class="cam-status"><i></i><span id="remote-cam-label">NO SIGNAL</span></span>
           </div>
-
-          <div class="card-foot">
-            <span>
-              <i class="status-dot muted-dot"></i>
-              <span id="remote-state">OPEN TO THE WORLD</span>
-            </span>
-            <span class="mono" id="remote-time">00:00</span>
-          </div>
+          <div class="card-foot"><span><i class="status-dot muted-dot"></i><span id="remote-state">OPEN TO THE WORLD</span></span><span class="mono" id="remote-time">00:00</span></div>
         </article>
       </section>
 
       <section class="control-panel">
-        <div class="passage-heading">
-          <div>
-            <span class="label">TODAY'S PASSAGE</span>
-            <span class="passage-title">A little pressure makes a great story.</span>
-          </div>
-          <button
-            class="shuffle"
-            id="shuffle-button"
-            title="Choose another passage"
-          >
-            ↻ <span>SHUFFLE</span>
-          </button>
-        </div>
-
-        <blockquote id="passage">
-          “The best way out is always through. On a bright morning, Mira found a
-          small brass key beneath the old oak tree. She wondered what it might
-          open, and set off down the winding path.”
-        </blockquote>
-
+        <div class="passage-heading"><div><span class="label">YOUR PASSAGE</span><span class="passage-title" id="passage-title">The passage appears when your turn begins.</span></div></div>
+        <blockquote id="passage" class="passage-hidden" aria-live="polite">Your reading passage will appear here on your turn.</blockquote>
         <div class="control-row">
-          <div class="permission-note">
-            <span class="lock-icon">◉</span>
-            Camera and mic stay in this browser.
-            <span id="permission-state">Allow access to play.</span>
-          </div>
-
+          <fieldset class="difficulty-picker" id="difficulty-picker">
+            <legend class="label">CHOOSE DIFFICULTY</legend>
+            <label><input type="radio" name="difficulty" value="easy"><span>EASY · 35 SEC</span></label>
+            <label><input type="radio" name="difficulty" value="medium" checked><span>MEDIUM · 25 SEC</span></label>
+            <label><input type="radio" name="difficulty" value="hard"><span>HARD · 15 SEC</span></label>
+          </fieldset>
+          <div class="permission-note"><span class="lock-icon">◉</span> Camera and mic stay in this browser. <span id="permission-state">Allow access to play.</span></div>
           <div class="actions">
-            <button class="button-secondary" id="media-button">
-              <span>◉</span> ENABLE CAMERA
-            </button>
-            <button class="button-primary" id="start-button">
-              FIND A DUEL <span>↗</span>
-            </button>
-            <button class="button-secondary hidden" id="next-button">
-              NEXT OPPONENT ↗
-            </button>
+            <button class="button-secondary" id="media-button"><span>◉</span> ENABLE CAMERA</button>
+            <button class="button-primary" id="start-button">FIND A DUEL <span>↗</span></button>
+            <button class="button-secondary hidden" id="next-button">FIND ANOTHER DUEL ↗</button>
           </div>
         </div>
-
-        <div class="read-status hidden" id="read-status">
-          <span class="recording-dot"></span>
-          YOUR TURN — READ THE PASSAGE ALOUD
-          <button id="finish-button">FINISH READING</button>
-        </div>
+        <div class="read-status hidden" id="read-status"><span class="recording-dot"></span><span id="read-status-text">YOUR TURN — READ THE PASSAGE ALOUD</span></div>
       </section>
 
-      <section class="footnote">
-        <span>01 / FIND A PARTNER</span>
-        <span>02 / READ ALOUD</span>
-        <span>03 / SEE YOUR SCORE</span>
-        <span class="footnote-right">SPEECH RECOGNITION IS AN ESTIMATE</span>
-      </section>
+      <section class="footnote"><span>01 / FIND A PARTNER</span><span>02 / TAKE TURNS</span><span>03 / KEEP A CLEAN STREAK</span><span class="footnote-right">SPEECH RECOGNITION IS AN ESTIMATE</span></section>
     </main>
 
-    <dialog id="results-dialog">
-      <div class="result-kicker">ROUND COMPLETE</div>
-      <h2 id="result-title">Your result</h2>
-      <p id="result-subtitle"></p>
-
-      <div class="result-grid">
-        <div>
-          <strong id="result-mine">0</strong>
-          <span>YOUR STUTTERS</span>
-        </div>
-        <div>
-          <strong id="result-theirs">—</strong>
-          <span>OPPONENT</span>
-        </div>
-        <div>
-          <strong id="result-time">00:00</strong>
-          <span>ROUND TIME</span>
-        </div>
-      </div>
-
-      <p class="result-note">
-        Stutter counts use browser speech recognition and may miss or
-        misclassify speech. Treat this as a friendly game score.
-      </p>
-      <button class="button-primary" id="close-results">
-        BACK TO ARENA <span>↗</span>
-      </button>
-    </dialog>
+    <div class="game-banner hidden" id="game-banner" role="status" aria-live="assertive">
+      <div class="banner-kicker" id="banner-kicker">YOUR TURN</div>
+      <div class="banner-count" id="banner-count">3</div>
+      <h2 id="banner-title">Get ready</h2>
+      <p id="banner-message"></p>
+      <button class="button-primary hidden" id="banner-button">FIND ANOTHER DUEL <span>↗</span></button>
+    </div>
 
     <dialog id="how-dialog">
-      <button class="dialog-close" id="close-how">×</button>
+      <button class="dialog-close" id="close-how" aria-label="Close">×</button>
       <div class="result-kicker">HOW TO PLAY</div>
-      <h2>Keep your cool.</h2>
-      <p>
-        Enable your camera and microphone, find a random partner, then read the
-        passage aloud. Each player reads once; the round ends when both finish.
-      </p>
-      <p>
-        The score estimates disfluencies such as repeated words and filler
-        words. Browser speech recognition support varies, so it cannot guarantee
-        every stutter is counted. Video is peer-to-peer; results are saved to
-        the local SQLite database.
-      </p>
+      <h2>Take turns. Keep the streak.</h2>
+      <p>Choose a difficulty, enable your camera and microphone, and find a random partner. One player is chosen to read first. Only the active player sees the randomly selected passage.</p>
+      <p>Read every highlighted word before your timer runs out. A clean round increases the challenge; any detected stutter ends the duel. Speech recognition varies by browser and is only an estimate.</p>
       <button class="button-primary" id="got-it">GOT IT</button>
     </dialog>
 
