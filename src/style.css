@@ -29,7 +29,3 @@
 .video-timer{position:absolute;top:10px;right:10px;z-index:3;padding:6px 9px;border:1px solid #63adff88;border-radius:6px;background:#07101be8;color:#fff;font:700 15px var(--mono);font-variant-numeric:tabular-nums;box-shadow:0 0 16px #63adff33}
 .audio-toggle{top:48px}
 .passage-word.recognized-preview{color:#fff;background:#2475c688;padding:0 2px;box-shadow:0 0 0 1px #63adff66}
-#start-button:disabled{cursor:not-allowed}
-
-.turnstile-wrap{display:flex;align-items:center;justify-content:center;min-width:300px;min-height:65px}
-@media(max-width:760px){.turnstile-wrap{width:100%;min-width:0}}

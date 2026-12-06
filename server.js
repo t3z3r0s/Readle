@@ -22,10 +22,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS duels (
 app.use(express.static(path.join(__dirname, 'src')));
 app.use(express.json());
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
-app.get('/api/turnstile-config', (_req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json({ siteKey: process.env.TURNSTILE_SITE_KEY || '' });
-});
 app.post('/api/results', (req, res) => {
   const { durationSeconds = 0, winner = 'tie', myStutters = 0, opponentStutters = 0 } = req.body || {};
   const stmt = db.prepare('INSERT INTO duels (created_at, duration_seconds, winner, player_one_stutters, player_two_stutters) VALUES (?, ?, ?, ?, ?)');
@@ -49,30 +45,6 @@ const baseSeconds = { easy: 35, medium: 25, hard: 15 };
 const roundStep = { easy: 2.5, medium: 2, hard: 1 };
 const waiting = new Map();
 const rooms = new Map();
-
-async function verifyTurnstileToken(token) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!process.env.TURNSTILE_SITE_KEY || !secret) {
-    return { success: false, message: 'Turnstile is not configured on the server.' };
-  }
-  if (typeof token !== 'string' || !token || token.length > 2048) {
-    return { success: false, message: 'Complete the Cloudflare check and try again.' };
-  }
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret, response: token }),
-      signal: AbortSignal.timeout(10000)
-    });
-    const result = await response.json();
-    if (result.success && result.action === 'find_duel') return { success: true };
-    return { success: false, message: 'Cloudflare verification failed. Please try again.' };
-  } catch (error) {
-    console.error('Turnstile verification request failed:', error.message);
-    return { success: false, message: 'Cloudflare verification is temporarily unavailable.' };
-  }
-}
 
 function clearRoomTimer(room) {
   if (room.timer) clearTimeout(room.timer);
@@ -157,19 +129,8 @@ function finishTurn(room, playerId, reportedStutters) {
 }
 
 io.on('connection', socket => {
-  socket.on('find-partner', async (request = {}, acknowledge) => {
-    const payload = request && typeof request === 'object' ? request : {};
-    if (socket.data.room) {
-      acknowledge?.({ success: false, message: 'You are already in a duel.' });
-      return;
-    }
-    const verification = await verifyTurnstileToken(payload.token);
-    if (!verification.success) {
-      acknowledge?.(verification);
-      return;
-    }
-    acknowledge?.({ success: true });
-    const requestedDifficulty = payload.difficulty;
+  socket.on('find-partner', requestedDifficulty => {
+    if (socket.data.room) return;
     const difficulty = Object.hasOwn(baseSeconds, requestedDifficulty) ? requestedDifficulty : 'medium';
     for (const [id, entry] of waiting) {
       if (entry.socket.connected && id !== socket.id) {
