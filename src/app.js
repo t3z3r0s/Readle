@@ -16,7 +16,9 @@
   let currentRound = 1;
   let currentPassageWords = [];
   let wordElements = [];
+  let previewElements = [];
   let readCursor = 0;
+  let isMyTurn = false;
   let previousSpokenWord = '';
 
   const recognitionSupported = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
@@ -50,6 +52,7 @@
     passage.replaceChildren();
     currentPassageWords = text.match(/\S+/g) || [];
     wordElements = [];
+    previewElements = [];
     readCursor = 0;
     for (const part of text.split(/(\s+)/)) {
       if (!part) continue;
@@ -67,21 +70,35 @@
     passage.classList.remove('passage-hidden');
   }
 
-  function markRecognizedWords(words) {
+  function markRecognizedWords(words, preview = false) {
+    let cursor = readCursor;
     for (const spoken of words) {
       const cleanSpoken = spoken.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
       if (!cleanSpoken) continue;
-      const searchEnd = Math.min(currentPassageWords.length, readCursor + 4);
-      for (let index = readCursor; index < searchEnd; index++) {
+      const searchEnd = Math.min(currentPassageWords.length, cursor + 4);
+      for (let index = cursor; index < searchEnd; index++) {
         const cleanTarget = currentPassageWords[index].toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
         if (cleanSpoken === cleanTarget) {
-          wordElements[index].classList.add('recognized');
-          readCursor = index + 1;
+          if (!wordElements[index].classList.contains('recognized')) {
+            const className = preview ? 'recognized-preview' : 'recognized';
+            wordElements[index].classList.add(className);
+            if (preview) previewElements.push(wordElements[index]);
+          }
+          cursor = index + 1;
+          if (!preview) readCursor = cursor;
           break;
         }
       }
     }
-    return wordElements.length > 0 && wordElements.every(word => word.classList.contains('recognized'));
+    return !preview && wordElements.length > 0 && wordElements.every(word => word.classList.contains('recognized'));
+  }
+
+  function setOpponentAudioAllowed(allowed) {
+    const video = $('remote-video');
+    video.muted = !allowed;
+    $('remote-audio-button').disabled = !allowed;
+    $('remote-audio-button').textContent = allowed ? 'MUTE AUDIO' : 'OPPONENT MUTED';
+    $('remote-audio-button').setAttribute('aria-label', allowed ? 'Mute opponent audio' : 'Opponent audio is muted during your turn');
   }
 
   async function enableMedia() {
@@ -120,6 +137,7 @@
       $('remote-audio-button').classList.remove('hidden');
       $('remote-cam-label').textContent = 'LIVE VIDEO';
       $('remote-state').textContent = 'VIDEO RECEIVED';
+      setOpponentAudioAllowed(!isMyTurn);
       video.play().catch(() => { $('remote-state').textContent = 'TAP VIDEO TO PLAY'; });
     };
     pc.onicecandidate = event => {
@@ -157,6 +175,7 @@
   }
 
   async function beginMatch() {
+    if (!$('robot-check').checked) { $('permission-state').textContent = 'Please tick the box to continue.'; return; }
     if (!stream && !(await enableMedia())) return;
     $('start-button').disabled = true;
     $('start-button').textContent = 'FINDING PARTNER…';
@@ -179,6 +198,9 @@
     clearInterval(turnTimer);
     stopRecognition();
     $('read-status').classList.add('hidden');
+    $('local-video-timer').classList.add('hidden');
+    isMyTurn = false;
+    setOpponentAudioAllowed(true);
     $('local-state').textContent = 'TURN COMPLETE';
     socket.emit('turn-finished', { stutters: myStutters });
   }
@@ -193,10 +215,15 @@
 
     recognition.onresult = event => {
       let completedPassage = false;
+      previewElements.forEach(word => word.classList.remove('recognized-preview'));
+      previewElements = [];
       for (let index = event.resultIndex; index < event.results.length; index++) {
-        if (!event.results[index].isFinal) continue;
         const transcript = event.results[index][0].transcript.toLowerCase().replace(/[.,!?]/g, ' ').trim();
         const words = transcript.split(/\s+/).filter(Boolean);
+        if (!event.results[index].isFinal) {
+          markRecognizedWords(words, true);
+          continue;
+        }
         let stutterCount = 0;
         for (let wordIndex = 1; wordIndex < words.length; wordIndex++) {
           if (words[wordIndex] === words[wordIndex - 1]) stutterCount++;
@@ -230,6 +257,8 @@
     $('passage').classList.add('passage-hidden');
     $('passage-title').textContent = 'The passage appears when your turn begins.';
     $('read-status').classList.add('hidden');
+    $('local-video-timer').classList.add('hidden');
+    $('remote-video-timer').classList.add('hidden');
   }
 
   function resetArena() {
@@ -238,6 +267,7 @@
     resetPassage();
     hideBanner();
     $('remote-video').srcObject = null;
+    isMyTurn = false;
     $('remote-video').muted = true;
     $('remote-audio-button').textContent = 'UNMUTE AUDIO';
     $('remote-audio-button').classList.add('hidden');
@@ -251,10 +281,15 @@
     updateOpponentScore();
     $('local-time').textContent = '00:00';
     $('remote-time').textContent = '00:00';
+    $('local-video-timer').textContent = '00:00';
+    $('remote-video-timer').textContent = '00:00';
+    $('local-video-timer').classList.add('hidden');
+    $('remote-video-timer').classList.add('hidden');
+    setOpponentAudioAllowed(false);
     $('round-label').textContent = 'ROUND 01';
     $('next-button').classList.add('hidden');
     $('start-button').classList.remove('hidden');
-    $('start-button').disabled = false;
+    $('start-button').disabled = !$('robot-check').checked;
     $('start-button').innerHTML = 'FIND A DUEL <span>↗</span>';
     $('local-state').textContent = 'READY WHEN YOU ARE';
     $('remote-state').textContent = 'OPEN TO THE WORLD';
@@ -262,7 +297,13 @@
   }
 
   $('media-button').addEventListener('click', enableMedia);
+  $('robot-check').addEventListener('change', () => {
+    $('start-button').disabled = !$('robot-check').checked;
+    if ($('robot-check').checked) $('permission-state').textContent = stream ? 'Media access granted.' : 'Allow camera and mic access to play.';
+  });
+  $('start-button').disabled = true;
   $('remote-audio-button').addEventListener('click', async () => {
+    if ($('remote-audio-button').disabled) return;
     const video = $('remote-video');
     video.muted = !video.muted;
     $('remote-audio-button').textContent = video.muted ? 'UNMUTE AUDIO' : 'MUTE AUDIO';
@@ -305,25 +346,12 @@
     currentRound = round;
     $('round-label').textContent = `ROUND ${String(round).padStart(2, '0')}`;
     resetPassage();
+    hideBanner();
     const mine = playerId === socket.id;
-    $('local-state').textContent = mine ? 'GET READY TO READ' : 'OPPONENT GETTING READY';
-    if (mine) {
-      showBanner({ kicker: 'YOUR TURN', count: '3', title: 'Get ready', message: 'Your passage appears after the countdown.' });
-      let count = 3;
-      countdownTimer = setInterval(() => {
-        count--;
-        if (count <= 0 || $('game-banner').classList.contains('hidden')) clearInterval(countdown);
-        else $('banner-count').textContent = String(count);
-      }, 1000);
-    } else {
-      showBanner({ kicker: 'OPPONENT’S TURN', count: '3', title: 'Get ready', message: 'Your opponent is about to read.' });
-      let count = 3;
-      countdownTimer = setInterval(() => {
-        count--;
-        if (count <= 0 || $('game-banner').classList.contains('hidden')) clearInterval(countdown);
-        else $('banner-count').textContent = String(count);
-      }, 1000);
-    }
+    isMyTurn = mine;
+    setOpponentAudioAllowed(!mine);
+    $('local-state').textContent = mine ? 'YOUR TURN STARTING' : 'OPPONENT STARTING';
+    $('remote-state').textContent = mine ? 'WAITING FOR YOUR TURN' : 'OPPONENT GETTING READY';
   });
 
   socket.on('turn-reading', ({ round, seconds: turnSeconds, passage }) => {
@@ -336,14 +364,20 @@
     $('passage-title').textContent = `ROUND ${String(round).padStart(2, '0')} · READ BEFORE TIME RUNS OUT`;
     renderPassage(passage);
     turnActive = true;
+    isMyTurn = true;
     const deadline = Date.now() + turnSeconds * 1000;
     $('local-state').textContent = 'YOUR TURN — READ ALOUD';
     $('read-status-text').textContent = recognitionSupported ? 'READ EVERY WORD ALOUD' : 'SPEECH RECOGNITION UNAVAILABLE';
     $('read-status').classList.remove('hidden');
     $('local-time').textContent = formatTime(turnSeconds);
+    $('local-video-timer').textContent = formatTime(turnSeconds);
+    $('local-video-timer').classList.remove('hidden');
+    $('remote-video-timer').classList.add('hidden');
+    setOpponentAudioAllowed(false);
     turnTimer = setInterval(() => {
       const remaining = Math.max(0, (deadline - Date.now()) / 1000);
       $('local-time').textContent = formatTime(remaining);
+      $('local-video-timer').textContent = formatTime(remaining);
       if (remaining <= 0) finishLocalTurn();
     }, 100);
     if (recognitionSupported) startRecognition();
@@ -351,12 +385,20 @@
 
   socket.on('opponent-reading', ({ seconds: turnSeconds }) => {
     resetPassage();
+    hideBanner();
+    isMyTurn = false;
     $('remote-state').textContent = 'OPPONENT READING';
     $('remote-time').textContent = formatTime(turnSeconds);
+    $('remote-video-timer').textContent = formatTime(turnSeconds);
+    $('remote-video-timer').classList.remove('hidden');
+    $('local-video-timer').classList.add('hidden');
+    isMyTurn = false;
+    setOpponentAudioAllowed(true);
     const deadline = Date.now() + turnSeconds * 1000;
     const timer = setInterval(() => {
       const remaining = Math.max(0, (deadline - Date.now()) / 1000);
       $('remote-time').textContent = formatTime(remaining);
+      $('remote-video-timer').textContent = formatTime(remaining);
       if (remaining <= 0) clearInterval(timer);
     }, 100);
   });
@@ -364,16 +406,20 @@
   socket.on('turn-ended', ({ playerId, stutters }) => {
     if (playerId === socket.id) {
       turnActive = false;
+      isMyTurn = false;
       clearInterval(turnTimer);
       stopRecognition();
       myStutters = stutters;
       updateScore();
       $('local-state').textContent = 'TURN COMPLETE';
       $('read-status').classList.add('hidden');
+      $('local-video-timer').classList.add('hidden');
+      setOpponentAudioAllowed(true);
     } else {
       opponentStutters = stutters;
       updateOpponentScore();
       $('remote-state').textContent = 'TURN COMPLETE';
+      $('remote-video-timer').classList.add('hidden');
     }
   });
 
@@ -386,6 +432,8 @@
     updateOpponentScore();
     $('local-time').textContent = formatTime(nextSeconds);
     $('remote-time').textContent = formatTime(nextSeconds);
+    $('local-video-timer').classList.add('hidden');
+    $('remote-video-timer').classList.add('hidden');
     $('local-state').textContent = 'CLEAN ROUND — RAMPING UP';
     $('remote-state').textContent = 'CLEAN ROUND — RAMPING UP';
     showBanner({ kicker: 'CLEAN ROUND', title: `ROUND ${String(round).padStart(2, '0')}`, message: `Both players were clean. Next turn: ${nextSeconds} seconds.` });
@@ -401,7 +449,7 @@
     else opponentStutters = loserScore;
     updateScore();
     updateOpponentScore();
-    showBanner({ kicker: 'DUEL OVER', title: `${loserName} IS GETTING DEPORTED TO WAKANDA!`, message: 'The clean streak ends here. Start another duel when you are ready.', button: true });
+    showBanner({ kicker: 'DUEL OVER', title: `${loserName} LOST THIS ROUND`, message: 'The clean streak ends here. Start another duel when you are ready.', button: true });
 
     if (isInitiator) {
       const mine = scores.find(entry => entry.playerId === socket.id)?.stutters || 0;
