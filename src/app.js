@@ -20,6 +20,9 @@
   let readCursor = 0;
   let isMyTurn = false;
   let previousSpokenWord = '';
+  let turnstileToken = '';
+  let turnstileWidgetId = null;
+  let matchmakingStarted = false;
 
   const recognitionSupported = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
   const selectedDifficulty = () => document.querySelector('input[name="difficulty"]:checked')?.value || 'medium';
@@ -175,14 +178,35 @@
   }
 
   async function beginMatch() {
-    if (!$('robot-check').checked) { $('permission-state').textContent = 'Please tick the box to continue.'; return; }
     if (!stream && !(await enableMedia())) return;
+    if (!turnstileToken) {
+      $('permission-state').textContent = 'Complete the Cloudflare check before finding a duel.';
+      return;
+    }
+
     $('start-button').disabled = true;
     $('start-button').textContent = 'FINDING PARTNER…';
     document.querySelectorAll('input[name="difficulty"]').forEach(input => { input.disabled = true; });
     $('local-state').textContent = 'SEARCHING FOR A PARTNER';
     $('remote-message').textContent = 'Searching globally…';
-    socket.emit('find-partner', selectedDifficulty());
+    matchmakingStarted = true;
+    const token = turnstileToken;
+    turnstileToken = '';
+
+    socket.timeout(15000).emit('find-partner', { difficulty: selectedDifficulty(), token }, (error, result) => {
+      if (error || !result?.success) {
+        matchmakingStarted = false;
+        $('start-button').disabled = true;
+        $('start-button').textContent = 'FIND A DUEL';
+        $('local-state').textContent = 'READY WHEN YOU ARE';
+        document.querySelectorAll('input[name="difficulty"]').forEach(input => { input.disabled = false; });
+        $('permission-state').textContent = error ? 'Could not verify with Cloudflare. Please retry.' : result.message;
+        if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+        return;
+      }
+      if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+      $('permission-state').textContent = 'Cloudflare check complete.';
+    });
   }
 
   function stopRecognition() {
@@ -289,7 +313,8 @@
     $('round-label').textContent = 'ROUND 01';
     $('next-button').classList.add('hidden');
     $('start-button').classList.remove('hidden');
-    $('start-button').disabled = !$('robot-check').checked;
+    matchmakingStarted = false;
+    $('start-button').disabled = !turnstileToken;
     $('start-button').innerHTML = 'FIND A DUEL <span>↗</span>';
     $('local-state').textContent = 'READY WHEN YOU ARE';
     $('remote-state').textContent = 'OPEN TO THE WORLD';
@@ -297,11 +322,55 @@
   }
 
   $('media-button').addEventListener('click', enableMedia);
-  $('robot-check').addEventListener('change', () => {
-    $('start-button').disabled = !$('robot-check').checked;
-    if ($('robot-check').checked) $('permission-state').textContent = stream ? 'Media access granted.' : 'Allow camera and mic access to play.';
-  });
   $('start-button').disabled = true;
+
+  async function loadTurnstile() {
+    try {
+      const response = await fetch('/api/turnstile-config', { cache: 'no-store' });
+      const { siteKey } = await response.json();
+      if (!response.ok || !siteKey) {
+        $('permission-state').textContent = 'Cloudflare Turnstile keys are not configured on the server.';
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (!window.turnstile) {
+          $('permission-state').textContent = 'Could not load Cloudflare Turnstile.';
+          return;
+        }
+        turnstileWidgetId = window.turnstile.render('#turnstile-widget', {
+          sitekey: siteKey,
+          action: 'find_duel',
+          appearance: 'always',
+          theme: 'dark',
+          callback: token => {
+            turnstileToken = token;
+            if (!matchmakingStarted) $('start-button').disabled = false;
+            $('permission-state').textContent = 'Cloudflare check complete.';
+          },
+          'expired-callback': () => {
+            turnstileToken = '';
+            if (!matchmakingStarted) $('start-button').disabled = true;
+            $('permission-state').textContent = 'Cloudflare check expired. Please complete it again.';
+          },
+          'error-callback': () => {
+            turnstileToken = '';
+            if (!matchmakingStarted) $('start-button').disabled = true;
+            $('permission-state').textContent = 'Cloudflare check could not load. Please retry.';
+          }
+        });
+      };
+      script.onerror = () => { $('permission-state').textContent = 'Could not load Cloudflare Turnstile.'; };
+      document.head.append(script);
+    } catch {
+      $('permission-state').textContent = 'Could not load Cloudflare Turnstile settings.';
+    }
+  }
+  loadTurnstile();
+
   $('remote-audio-button').addEventListener('click', async () => {
     if ($('remote-audio-button').disabled) return;
     const video = $('remote-video');
