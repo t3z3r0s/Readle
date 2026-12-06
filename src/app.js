@@ -6,7 +6,7 @@
     '“Somewhere, something incredible is waiting to be known. Theo took a deep breath, looked at the crowded room, and began telling the story he had kept to himself for years.”',
     '“A good story should make you feel something. At sunset, the little train rattled across the bridge, carrying a box of letters to a town that had almost forgotten how to dream.”'
   ];
-  let stream, pc, partnerId, recognition, myStutters = 0, opponentStutters = null, startedAt = 0, elapsedTimer, seconds = 0, readDone = false, roundActive = false, passageIndex = 0;
+  let stream, pc, partnerId, recognition, pendingCandidates = [], remoteStream, myStutters = 0, opponentStutters = null, startedAt = 0, elapsedTimer, seconds = 0, readDone = false, roundActive = false, passageIndex = 0;
   const recognitionSupported = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
   const updateScore = () => $('my-score').textContent = myStutters;
   function setVideo(video, placeholder, show) { $(video).classList.toggle('hidden', !show); $(placeholder).classList.toggle('hidden', show); }
@@ -24,19 +24,38 @@
     }
   }
   function setupPeer() {
+    pendingCandidates = []; remoteStream = new MediaStream();
     pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
-    pc.ontrack = e => { $('remote-video').srcObject = e.streams[0]; setVideo('remote-video', 'remote-placeholder', true); $('remote-cam-label').textContent = 'LIVE VIDEO'; $('remote-state').textContent = 'CONNECTED'; };
+    pc.ontrack = e => {
+      const video = $('remote-video');
+      if (e.streams && e.streams[0]) video.srcObject = e.streams[0];
+      else { remoteStream.addTrack(e.track); video.srcObject = remoteStream; }
+      setVideo('remote-video', 'remote-placeholder', true);
+      $('remote-audio-button').classList.remove('hidden');
+      $('remote-cam-label').textContent = 'LIVE VIDEO'; $('remote-state').textContent = 'VIDEO RECEIVED';
+      video.play().catch(() => { $('remote-state').textContent = 'TAP VIDEO TO PLAY'; });
+    };
     pc.onicecandidate = e => { if (e.candidate && partnerId) socket.emit('signal', { to: partnerId, data: { candidate: e.candidate } }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected') $('remote-state').textContent = 'CONNECTED'; };
+    pc.oniceconnectionstatechange = () => {
+      if (!pc) return;
+      if (pc.iceConnectionState === 'failed') $('remote-state').textContent = 'NETWORK BLOCKED — TRY TURN';
+      else if (pc.iceConnectionState === 'disconnected') $('remote-state').textContent = 'RECONNECTING VIDEO…';
+    };
   }
   async function handleSignal(data) {
     if (!pc) setupPeer();
     try {
       if (data.description) {
         await pc.setRemoteDescription(data.description);
+        for (const candidate of pendingCandidates) await pc.addIceCandidate(candidate);
+        pendingCandidates = [];
         if (data.description.type === 'offer') { const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('signal', { to: partnerId, data: { description: pc.localDescription } }); }
-      } else if (data.candidate) await pc.addIceCandidate(data.candidate);
+      } else if (data.candidate) {
+        if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
+        else pendingCandidates.push(data.candidate);
+      }
     } catch (e) { console.warn('Signaling issue', e); }
   }
   async function beginMatch() {
@@ -92,6 +111,13 @@
     fetch('/api/results', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ durationSeconds:seconds, winner:myStutters < opponentStutters ? 'you' : myStutters > opponentStutters ? 'opponent' : 'tie', myStutters, opponentStutters }) }).catch(()=>{});
   }
   $('media-button').addEventListener('click', enableMedia);
+  $('remote-audio-button').addEventListener('click', async () => {
+    const video = $('remote-video'); video.muted = !video.muted;
+    $('remote-audio-button').textContent = video.muted ? 'UNMUTE AUDIO' : 'MUTE AUDIO';
+    $('remote-audio-button').setAttribute('aria-label', video.muted ? 'Enable opponent audio' : 'Mute opponent audio');
+    try { await video.play(); } catch { $('remote-state').textContent = 'TAP VIDEO TO PLAY'; }
+  });
+  $('remote-video').addEventListener('click', () => $('remote-video').play().catch(() => {}));
   $('start-button').addEventListener('click', beginMatch);
   $('finish-button').addEventListener('click', finishReading);
   $('next-button').addEventListener('click', () => { resetArena(); beginMatch(); });
@@ -101,7 +127,7 @@
   $('close-how').addEventListener('click', () => $('how-dialog').close()); $('got-it').addEventListener('click', () => $('how-dialog').close());
   function resetArena() {
     if (pc) { pc.close(); pc = null; } partnerId = null; roundActive = false; readDone = false; opponentStutters = null;
-    $('remote-video').srcObject = null; setVideo('remote-video','remote-placeholder',false); $('remote-cam-label').textContent = 'NO SIGNAL'; $('remote-message').textContent = 'Your opponent will appear here';
+    $('remote-video').srcObject = null; $('remote-video').muted = true; $('remote-audio-button').textContent = 'UNMUTE AUDIO'; $('remote-audio-button').classList.add('hidden'); setVideo('remote-video','remote-placeholder',false); $('remote-cam-label').textContent = 'NO SIGNAL'; $('remote-message').textContent = 'Your opponent will appear here';
     $('opponent-name').textContent = 'WAITING FOR MATCH'; $('opponent-score').textContent = '—'; $('local-time').textContent = '00:00'; $('remote-time').textContent = '00:00';
     $('next-button').classList.add('hidden'); $('start-button').classList.remove('hidden'); $('start-button').disabled = false; $('start-button').innerHTML = 'FIND A DUEL <span>↗</span>'; $('local-state').textContent = 'READY WHEN YOU ARE';
   }
